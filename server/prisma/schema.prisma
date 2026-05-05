@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id @default(uuid())
+  name           String
+  email          String    @unique
+  password       String
+  role           String    @default("student") // student | professional
+  college        String?
+  goal           String?   // e.g. "React Developer"
+  placementDate  DateTime? @map("placement_date")
+  dailyHours     Int       @default(4) @map("daily_hours")
+  streak         Int       @default(0)
+  onboarded      Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  syllabi      Syllabus[]
+  tasks        Task[]
+  roadmapNodes RoadmapNode[]
+  progress     Progress[]
+  activities   Activity[]
+
+  @@map("users")
+}
+
+model Syllabus {
+  id        String   @id @default(uuid())
+  rawText   String   @map("raw_text") @db.Text
+  keywords  Json     @default("[]") @db.JsonB
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("syllabi")
+}
+
+model Task {
+  id            String    @id @default(uuid())
+  title         String
+  description   String?   @db.Text
+  status        String    @default("TODO") // TODO | IN_PROGRESS | IN_REVIEW | COMPLETE
+  priority      String    @default("MEDIUM") // LOW | MEDIUM | HIGH
+  scheduledDate DateTime? @map("scheduled_date")
+  completedAt   DateTime? @map("completed_at")
+  moved         Boolean   @default(false)
+  userId        String    @map("user_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("tasks")
+}
+
+model RoadmapNode {
+  id              String  @id @default(uuid())
+  title           String
+  description     String  @db.Text
+  estimatedHours  Int     @map("estimated_hours")
+  difficultyLevel String  @map("difficulty_level") // BEGINNER | INTERMEDIATE | ADVANCED
+  isSyllabusMatch Boolean @default(false) @map("is_syllabus_match")
+  isBossLevel     Boolean @default(false) @map("is_boss_level")
+  orderIndex      Int     @map("order_index")
+  status          String  @default("LOCKED") // LOCKED | ACTIVE | COMPLETE
+  githubUrl       String? @map("github_url")
+  verifyResult    String? @map("verify_result") // PASS | FAIL
+  verifyFeedback  String? @map("verify_feedback") @db.Text
+  userId          String  @map("user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resources Resource[]
+
+  @@map("roadmap_nodes")
+}
+
+model Resource {
+  id          String  @id @default(uuid())
+  title       String
+  url         String
+  thumbnail   String?
+  duration    String?
+  type        String  @default("VIDEO") // VIDEO | DOCS | ARTICLE
+  nodeId      String  @map("node_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  node RoadmapNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@map("resources")
+}
+
+model Progress {
+  id            String   @id @default(uuid())
+  date          DateTime @db.Date
+  tasksCompleted Int     @default(0) @map("tasks_completed")
+  wasMoved      Boolean  @default(false) @map("was_moved") // amber if rolled over
+  userId        String   @map("user_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("progress")
+}
+
+model Activity {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  type      String   // "NODE_UNLOCKED" | "BOSS_DEFEATED" | "STREAK_MILESTONE"
+  message   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("activities")
+}
