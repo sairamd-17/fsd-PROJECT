@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  execution_engine_server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: ee_server
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/execution_engine?schema=public
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=super_secret_jwt_key_here
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - ee_network
+
+  db:
+    image: postgres:15-alpine
+    container_name: ee_db
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=execution_engine
+    ports:
+      - "5432:5432"
+    volumes:
+      - ee_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ee_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: ee_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - ee_redisdata:/data
+    networks:
+      - ee_network
+
+volumes:
+  ee_pgdata:
+  ee_redisdata:
+
+networks:
+  ee_network:
+    driver: bridge
